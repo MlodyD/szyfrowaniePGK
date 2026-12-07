@@ -1,0 +1,37 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\macie\\Szyfrowanie\\Szyfrowanie\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{6EC92276-40CA-34B2-EC91-2072081A8997}|Assembly-CSharp.csproj|c:\\users\\macie\\szyfrowanie\\szyfrowanie\\assets\\scripts\\messagebinarydisplay.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{6EC92276-40CA-34B2-EC91-2072081A8997}|Assembly-CSharp.csproj|solutionrelative:assets\\scripts\\messagebinarydisplay.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 0,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "MessageBinaryDisplay.cs",
+              "DocumentMoniker": "C:\\Users\\macie\\Szyfrowanie\\Szyfrowanie\\Assets\\Scripts\\MessageBinaryDisplay.cs",
+              "RelativeDocumentMoniker": "Assets\\Scripts\\MessageBinaryDisplay.cs",
+              "ToolTip": "C:\\Users\\macie\\Szyfrowanie\\Szyfrowanie\\Assets\\Scripts\\MessageBinaryDisplay.cs",
+              "RelativeToolTip": "Assets\\Scripts\\MessageBinaryDisplay.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-06T21:37:32.107Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
