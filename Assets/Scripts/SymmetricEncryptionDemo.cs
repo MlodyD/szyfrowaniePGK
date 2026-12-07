@@ -54,6 +54,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         public TMP_Text FullKeyStream;
         public string FullKeyStreamPrefix;
         public string ResultMessagePrefix;
+        public string SourceMessagePrefix;
     }
 
     private StepView encryptionView;
@@ -67,6 +68,9 @@ public class SymmetricEncryptionDemo : MonoBehaviour
     private TMP_Text streamMultiplierLabel;
     private TMP_Text streamIncrementLabel;
     private TMP_Text streamInitialStateLabel;
+    private string step1MessageTemplate = "—";
+    private string keyOutputTemplate = "—";
+    private string emptyValuePlaceholder = "—";
     private string originalMessage = string.Empty;
     private byte[] plaintextBytes = new byte[0];
     private byte[] ciphertextBytes = new byte[0];
@@ -166,6 +170,9 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         keyOutput = FindChildComponent<TMP_Text>(step2Panel, "WiadomoscPlaceholder");
         step2Description = FindChildComponent<TMP_Text>(step2Panel, "Opis");
         binaryDisplay.SetOutput(FindChildComponent<TMP_Text>(step1Panel, "ReprezentacjaPlaceholder"));
+        step1MessageTemplate = step1MessageOutput.text;
+        keyOutputTemplate = keyOutput.text;
+        emptyValuePlaceholder = ExtractPlaceholderToken(step1MessageTemplate);
 
         streamMultiplierInput = null;
         streamIncrementInput = null;
@@ -345,9 +352,15 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             ResultLabel = FindPathComponent<TMP_Text>(panel, valuesPath + "BajtWyjsciaTekst"),
             ResultByte = FindPathComponent<TMP_Text>(panel, valuesPath + "BajtZaszyfrowanyPlaceholder"),
             FullKeyStream = blockMode ? null : FindChildComponent<TMP_Text>(panel, "StrumienKluczaPlaceholder"),
-            FullKeyStreamPrefix = blockMode ? string.Empty : "Strumień klucza S: "
+            FullKeyStreamPrefix = string.Empty
         };
+        if (view.FullKeyStream != null)
+        {
+            view.FullKeyStreamPrefix = StripTrailingPlaceholder(view.FullKeyStream.text);
+        }
+
         view.ResultMessagePrefix = GetResultMessagePrefix(view.ResultMessage);
+        view.SourceMessagePrefix = GetResultMessagePrefix(view.SourceMessage);
         return view;
     }
 
@@ -374,10 +387,11 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             ResultByte = FindPathComponent<TMP_Text>(panel, valuesPath + "BajtZaszyfrowanyPlaceholder")
         };
 
-        view.SourceByte.text = "—";
-        view.KeyByte.text = "—";
-        view.ResultByte.text = "—";
+        view.SourceByte.text = emptyValuePlaceholder;
+        view.KeyByte.text = emptyValuePlaceholder;
+        view.ResultByte.text = emptyValuePlaceholder;
         view.ResultMessagePrefix = GetResultMessagePrefix(view.ResultMessage);
+        view.SourceMessagePrefix = GetResultMessagePrefix(view.SourceMessage);
         return view;
     }
 
@@ -390,6 +404,42 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         }
 
         return prefix;
+    }
+
+    private static string StripTrailingPlaceholder(string template)
+    {
+        if (string.IsNullOrEmpty(template))
+        {
+            return string.Empty;
+        }
+
+        return template.TrimEnd('—', '-', ' ', '\n', '\r');
+    }
+
+    private static string ExtractPlaceholderToken(string template)
+    {
+        if (!string.IsNullOrEmpty(template) && template.Contains("—"))
+        {
+            return "—";
+        }
+
+        return "—";
+    }
+
+    private static string FillTemplate(string template, string value)
+    {
+        if (string.IsNullOrEmpty(template))
+        {
+            return value ?? string.Empty;
+        }
+
+        int index = template.IndexOf('—');
+        if (index >= 0)
+        {
+            return template.Substring(0, index) + value + template.Substring(index + 1);
+        }
+
+        return template.TrimEnd() + "\n" + value;
     }
 
     private static GameObject FindChildPanel(Transform parent, string childName)
@@ -518,26 +568,28 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         convertToBytesButton.interactable = true;
         generateKeyButton.interactable = true;
 
-        step1MessageOutput.text = "Wiadomość do zaszyfrowania: —";
-        keyOutput.text = isBlockMode ? "Bajt klucza K: —" : "Strumień klucza S: —";
+        step1MessageOutput.text = step1MessageTemplate;
+        keyOutput.text = keyOutputTemplate;
         ClearStepView(encryptionView);
         ClearStepView(decryptionView);
     }
 
-    private static void ClearStepView(StepView view)
+    private void ClearStepView(StepView view)
     {
         view.ProcessButton.gameObject.SetActive(true);
         view.NextByteButton.gameObject.SetActive(false);
         view.ProcessAllButton.gameObject.SetActive(false);
         view.NextStepButton.gameObject.SetActive(false);
-        view.SourceMessage.text = string.Empty;
+        view.SourceMessage.text = view.SourceMessagePrefix;
         view.ResultMessage.text = view.ResultMessagePrefix;
-        view.SourceByte.text = "—";
-        view.KeyByte.text = "—";
-        view.ResultByte.text = "—";
+        view.SourceByte.text = emptyValuePlaceholder;
+        view.KeyByte.text = emptyValuePlaceholder;
+        view.ResultByte.text = emptyValuePlaceholder;
         if (view.FullKeyStream != null)
         {
-            view.FullKeyStream.text = view.FullKeyStreamPrefix + "—";
+            view.FullKeyStream.text = string.IsNullOrEmpty(view.FullKeyStreamPrefix)
+                ? emptyValuePlaceholder
+                : view.FullKeyStreamPrefix + " " + emptyValuePlaceholder;
         }
     }
 
@@ -574,7 +626,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         currentByteProcessed = false;
         binaryDisplay.ClearRepresentation();
 
-        step1MessageOutput.text = "Wiadomość do zaszyfrowania:\n" + EscapeRichText(originalMessage);
+        step1MessageOutput.text = FillTemplate(step1MessageTemplate, EscapeRichText(originalMessage));
         ShowPanel(step1Panel);
         step1NextButton.gameObject.SetActive(false);
         convertToBytesButton.gameObject.SetActive(true);
@@ -596,7 +648,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         lastProcessedByteIndex = -1;
         currentByteProcessed = false;
         binaryDisplay.ShowCurrentMessage();
-        step1MessageOutput.text = "Wiadomość do zaszyfrowania:\n" + EscapeRichText(originalMessage);
+        step1MessageOutput.text = FillTemplate(step1MessageTemplate, EscapeRichText(originalMessage));
         convertToBytesButton.gameObject.SetActive(false);
         step1NextButton.gameObject.SetActive(true);
         step1NextButton.interactable = true;
@@ -605,7 +657,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
     private void ShowKeyStep()
     {
         ShowPanel(step2Panel);
-        keyOutput.text = isBlockMode ? "Bajt klucza K: —" : "Strumień klucza S: —";
+        keyOutput.text = keyOutputTemplate;
         step2NextButton.gameObject.SetActive(false);
         generateKeyButton.gameObject.SetActive(true);
     }
@@ -623,7 +675,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             catch (CryptographicException exception)
             {
                 Debug.LogException(exception, this);
-                keyOutput.text = $"<color=#A64E3C>Nie udało się wygenerować klucza: {EscapeRichText(exception.Message)}</color>";
+                keyOutput.text = $"<color=#A64E3C>{EscapeRichText(exception.Message)}</color>";
                 return;
             }
         }
@@ -645,8 +697,8 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         }
 
         keyOutput.text = isBlockMode
-            ? $"Klucz K (powtarzany dla każdego bajtu): 0x{blockKey:X2} = {FormatBits(blockKey)}"
-            : FormatStreamKeyPreview();
+            ? FillTemplate(keyOutputTemplate, $"0x{blockKey:X2} = {FormatBits(blockKey)}")
+            : FillTemplate(keyOutputTemplate, FormatStreamKeyPreview());
         generateKeyButton.gameObject.SetActive(false);
         step2NextButton.gameObject.SetActive(true);
     }
@@ -654,7 +706,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
     private string FormatStreamKeyPreview()
     {
         StringBuilder preview = new StringBuilder();
-        preview.Append($"S dla a={streamMultiplier}, c={streamIncrement}, b[0]={streamInitialState} ({streamKey.Length} bajtów):\n");
+        preview.Append($"a={streamMultiplier} c={streamIncrement} b0={streamInitialState}\n");
         for (int i = 0; i < streamKey.Length; i++)
         {
             if (i > 0)
@@ -675,7 +727,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         bool validInitialState = byte.TryParse(streamInitialStateInput.text, NumberStyles.Integer, CultureInfo.InvariantCulture, out byte initialState);
         if (!validMultiplier || !validIncrement || !validInitialState)
         {
-            keyOutput.text = "<color=#A64E3C>Wpisz dla a, c i b[0] liczby całkowite od 0 do 255.</color>";
+            keyOutput.text = keyOutputTemplate;
             return false;
         }
 
@@ -820,9 +872,9 @@ public class SymmetricEncryptionDemo : MonoBehaviour
 
         if (sourceBytes.Length == 0 || currentByteIndex >= sourceBytes.Length)
         {
-            view.SourceByte.text = "—";
-            view.KeyByte.text = "—";
-            view.ResultByte.text = "—";
+            view.SourceByte.text = emptyValuePlaceholder;
+            view.KeyByte.text = emptyValuePlaceholder;
+            view.ResultByte.text = emptyValuePlaceholder;
             return;
         }
 
@@ -832,7 +884,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         byte[] resultBytes = ActiveResultBytes;
         view.ResultByte.text = currentByteProcessed
             ? FormatByteBits(resultBytes[currentByteIndex], true)
-            : "—";
+            : emptyValuePlaceholder;
     }
 
     private void UpdateFullKeyStreamDisplay(StepView view)
@@ -844,11 +896,16 @@ public class SymmetricEncryptionDemo : MonoBehaviour
 
         if (streamKey == null || streamKey.Length == 0)
         {
-            view.FullKeyStream.text = view.FullKeyStreamPrefix + "—";
+            view.FullKeyStream.text = string.IsNullOrEmpty(view.FullKeyStreamPrefix)
+                ? emptyValuePlaceholder
+                : view.FullKeyStreamPrefix + " " + emptyValuePlaceholder;
             return;
         }
 
-        view.FullKeyStream.text = view.FullKeyStreamPrefix + FormatStreamKeyBytes(currentByteIndex, " ");
+        string streamValues = FormatStreamKeyBytes(currentByteIndex, " ");
+        view.FullKeyStream.text = string.IsNullOrEmpty(view.FullKeyStreamPrefix)
+            ? streamValues
+            : view.FullKeyStreamPrefix + " " + streamValues;
     }
 
     private string FormatStreamKeyBytes(int highlightedByteIndex, string separator)
@@ -887,51 +944,43 @@ public class SymmetricEncryptionDemo : MonoBehaviour
 
         if (isDecrypting)
         {
-            StringBuilder decryptedMessage = new StringBuilder(view.ResultMessagePrefix);
-            if (decryptedMessage.Length > 0)
-            {
-                decryptedMessage.Append('\n');
-            }
-
-            decryptedMessage.Append(EscapeRichText(DecodeRecoveredText()));
+            string recovered = EscapeRichText(DecodeRecoveredText());
             if (processedByteCount < recoveredBytes.Length)
             {
-                decryptedMessage.Append('…');
+                recovered += "…";
             }
 
-            view.ResultMessage.text = decryptedMessage.ToString();
+            view.ResultMessage.text = FillTemplate(
+                string.IsNullOrEmpty(view.ResultMessagePrefix) ? "—" : view.ResultMessagePrefix,
+                recovered);
             return;
         }
 
         byte[] resultBytes = ciphertextBytes;
-        StringBuilder output = new StringBuilder(view.ResultMessagePrefix);
-        if (output.Length > 0)
-        {
-            output.Append('\n');
-        }
-
-        output.Append("HEX: ");
+        StringBuilder hex = new StringBuilder();
         for (int i = 0; i < processedByteCount; i++)
         {
             if (i > 0)
             {
-                output.Append(' ');
+                hex.Append(' ');
             }
 
             string value = resultBytes[i].ToString("X2");
             if (i == lastProcessedByteIndex)
             {
-                output.Append("<color=#C8463D><b>");
-                output.Append(value);
-                output.Append("</b></color>");
+                hex.Append("<color=#C8463D><b>");
+                hex.Append(value);
+                hex.Append("</b></color>");
             }
             else
             {
-                output.Append(value);
+                hex.Append(value);
             }
         }
 
-        view.ResultMessage.text = output.ToString();
+        view.ResultMessage.text = FillTemplate(
+            string.IsNullOrEmpty(view.ResultMessagePrefix) ? "—" : view.ResultMessagePrefix,
+            hex.ToString());
     }
 
     private string DecodeRecoveredText()
@@ -1006,9 +1055,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
 
     private string RenderSourceMessage(int highlightedByteIndex)
     {
-        StringBuilder output = new StringBuilder();
-        output.Append("Wiadomość do zaszyfrowania:\n");
-
+        StringBuilder message = new StringBuilder();
         int byteIndex = 0;
         for (int charIndex = 0; charIndex < originalMessage.Length;)
         {
@@ -1020,20 +1067,23 @@ public class SymmetricEncryptionDemo : MonoBehaviour
 
             if (highlight)
             {
-                output.Append("<color=#F39C12><b>");
-                output.Append(escapedElement);
-                output.Append("</b></color>");
+                message.Append("<color=#F39C12><b>");
+                message.Append(escapedElement);
+                message.Append("</b></color>");
             }
             else
             {
-                output.Append(escapedElement);
+                message.Append(escapedElement);
             }
 
             byteIndex += byteCount;
             charIndex += charCount;
         }
 
-        return output.ToString();
+        string template = encryptionView != null ? encryptionView.SourceMessagePrefix : string.Empty;
+        return string.IsNullOrEmpty(template) || template == message.ToString()
+            ? message.ToString()
+            : FillTemplate(template.Contains("—") ? template : template.TrimEnd() + " —", message.ToString());
     }
 
     private string RenderCiphertextHex(int highlightedByteIndex)
@@ -1041,12 +1091,10 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         StringBuilder output = new StringBuilder();
         if (!isBlockMode && streamKey != null)
         {
-            output.Append("Strumień klucza S (HEX):\n");
             output.Append(FormatStreamKeyBytes(highlightedByteIndex, "   "));
             output.Append("\n\n");
         }
 
-        output.Append("Szyfrogram C (HEX):\n");
         for (int i = 0; i < ciphertextBytes.Length; i++)
         {
             if (i > 0)
@@ -1065,6 +1113,12 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             {
                 output.Append(value);
             }
+        }
+
+        string template = decryptionView != null ? decryptionView.SourceMessagePrefix : string.Empty;
+        if (!string.IsNullOrEmpty(template) && template.Contains("—"))
+        {
+            return FillTemplate(template, output.ToString());
         }
 
         return output.ToString();

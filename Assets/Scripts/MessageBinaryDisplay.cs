@@ -8,6 +8,8 @@ public class MessageBinaryDisplay : MonoBehaviour
     [SerializeField] private TMP_InputField messageInput;
     [SerializeField] private TMP_Text binaryOutput;
 
+    private string binaryLabel = string.Empty;
+
     private void Awake()
     {
         if (messageInput == null || binaryOutput == null)
@@ -16,6 +18,7 @@ public class MessageBinaryDisplay : MonoBehaviour
         }
 
         binaryOutput.raycastTarget = false;
+        CaptureLabel();
         ClearRepresentation();
     }
 
@@ -33,11 +36,18 @@ public class MessageBinaryDisplay : MonoBehaviour
 
         binaryOutput = output;
         binaryOutput.raycastTarget = false;
+        CaptureLabel();
+        ClearRepresentation();
     }
 
     public void ClearRepresentation()
     {
-        binaryOutput.text = string.Empty;
+        binaryOutput.text = binaryLabel;
+    }
+
+    private void CaptureLabel()
+    {
+        binaryLabel = binaryOutput != null ? binaryOutput.text.TrimEnd('—', '-', ' ', '\n', '\r') : string.Empty;
     }
 
     private void UpdateBinaryRepresentation(string message)
@@ -55,6 +65,12 @@ public class MessageBinaryDisplay : MonoBehaviour
             bits.Append(Convert.ToString(bytes[i], 2).PadLeft(8, '0'));
         }
 
-        binaryOutput.text = $"Reprezentacja binarna (UTF-8):\n{bits}";
+        if (string.IsNullOrEmpty(binaryLabel))
+        {
+            binaryOutput.text = bits.ToString();
+            return;
+        }
+
+        binaryOutput.text = binaryLabel + "\n" + bits;
     }
 }

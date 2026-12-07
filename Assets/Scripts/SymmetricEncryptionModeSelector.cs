@@ -12,6 +12,8 @@ public class SymmetricEncryptionModeSelector : MonoBehaviour
     [SerializeField] private TMP_Text blockDescription;
     [SerializeField] private TMP_Text streamDescription;
     [SerializeField] private TMP_Text modeTitle;
+    [SerializeField] private TMP_Text blockModeTitle;
+    [SerializeField] private TMP_Text streamModeTitle;
     [SerializeField] private SymmetricEncryptionDemo encryptionDemo;
     [SerializeField] private Color selectedButtonColor = new Color(0.55f, 0.43f, 0.32f, 1f);
     [SerializeField] private Color selectedButtonLabelColor = new Color(1f, 0.9333334f, 0.85098046f, 1f);
@@ -19,6 +21,8 @@ public class SymmetricEncryptionModeSelector : MonoBehaviour
 
     private Color blockButtonLabelDefaultColor;
     private Color streamButtonLabelDefaultColor;
+    private string blockTitleText = string.Empty;
+    private string streamTitleText = string.Empty;
 
     private void Awake()
     {
@@ -30,11 +34,31 @@ public class SymmetricEncryptionModeSelector : MonoBehaviour
 
         blockButtonLabelDefaultColor = blockButtonLabel.color;
         streamButtonLabelDefaultColor = streamButtonLabel.color;
+        CaptureModeTitlesFromScene();
 
         blockButton.onClick.AddListener(SelectBlockMode);
         streamButton.onClick.AddListener(SelectStreamMode);
 
         SelectBlockMode();
+    }
+
+    private void CaptureModeTitlesFromScene()
+    {
+        // Titles live in the scene TMP components — never hardcode Polish here.
+        blockTitleText = blockModeTitle != null ? blockModeTitle.text : modeTitle.text;
+        streamTitleText = streamModeTitle != null
+            ? streamModeTitle.text
+            : (streamButtonLabel != null ? streamButtonLabel.text : modeTitle.text);
+
+        if (blockModeTitle != null && blockModeTitle != modeTitle)
+        {
+            blockModeTitle.gameObject.SetActive(false);
+        }
+
+        if (streamModeTitle != null && streamModeTitle != modeTitle)
+        {
+            streamModeTitle.gameObject.SetActive(false);
+        }
     }
 
     private void OnDestroy()
@@ -64,9 +88,7 @@ public class SymmetricEncryptionModeSelector : MonoBehaviour
     {
         blockDescription.gameObject.SetActive(isBlockMode);
         streamDescription.gameObject.SetActive(!isBlockMode);
-        modeTitle.text = isBlockMode
-            ? "Blokowe Szyfrowanie Symetryczne"
-            : "Strumieniowe Szyfrowanie Symetryczne";
+        modeTitle.text = isBlockMode ? blockTitleText : streamTitleText;
         modeTitle.color = modeTitleColor;
         encryptionDemo.SetMode(isBlockMode);
 
