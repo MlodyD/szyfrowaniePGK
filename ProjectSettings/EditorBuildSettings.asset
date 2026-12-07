@@ -14,4 +14,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/ScenaSymetryczne.unity
     guid: 7d4d9afb6aa187e46be804c5991270c7
+  - enabled: 1
+    path: Assets/Scenes/ScenaAsymetryczne.unity
+    guid: 93a52c771fc846a3b2fbef2675c2e9dd
   m_configObjects: {}
