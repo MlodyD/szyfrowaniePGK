@@ -12,6 +12,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
 {
     private const float ByteHighlightDuration = 0.35f;
     private const int MaxMessageLength = 20;
+    private const string MenuSceneName = "ScenaWyboruAlgorytmu";
 
     [SerializeField] private TMP_InputField messageInput;
     [SerializeField] private MessageBinaryDisplay binaryDisplay;
@@ -377,8 +378,8 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             ProcessAllButton = FindPathComponent<Button>(panel, controlsPath + "ButtonWykonajDlaWszystkichBajtow"),
             NextStepButton = FindChildComponent<Button>(panel, "ButtonNastepnyKrok"),
             Description = FindChildComponent<TMP_Text>(panel, "Opis"),
-            SourceMessage = FindChildComponent<TMP_Text>(panel, "WiadomoscPlaceholder"),
-            ResultMessage = FindChildComponent<TMP_Text>(panel, "WiadomoscZaszyfrowana"),
+            SourceMessage = FindChildComponent<TMP_Text>(panel, "WiadomoscZaszyfrowanaPlaceholder"),
+            ResultMessage = FindChildComponent<TMP_Text>(panel, "WiadomoscOdszyfrowanaPlaceholder"),
             SourceLabel = FindPathComponent<TMP_Text>(panel, labelsPath + "BajtWejsciowyTekst"),
             SourceByte = FindPathComponent<TMP_Text>(panel, valuesPath + "BajtWejsciowyPlaceholder (1)"),
             KeyLabel = FindPathComponent<TMP_Text>(panel, labelsPath + "KluczTekst"),
@@ -386,6 +387,15 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             ResultLabel = FindPathComponent<TMP_Text>(panel, labelsPath + "BajtWyjsciaTekst"),
             ResultByte = FindPathComponent<TMP_Text>(panel, valuesPath + "BajtZaszyfrowanyPlaceholder")
         };
+
+        if (!blockMode)
+        {
+            view.FullKeyStream = FindChildComponent<TMP_Text>(panel, "StrumienKluczaPlaceholder");
+            if (view.FullKeyStream != null)
+            {
+                view.FullKeyStreamPrefix = StripTrailingPlaceholder(view.FullKeyStream.text);
+            }
+        }
 
         view.SourceByte.text = emptyValuePlaceholder;
         view.KeyByte.text = emptyValuePlaceholder;
@@ -433,13 +443,24 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             return value ?? string.Empty;
         }
 
-        int index = template.IndexOf('—');
-        if (index >= 0)
+        int placeholderIndex = template.IndexOf('—');
+        if (placeholderIndex >= 0)
         {
-            return template.Substring(0, index) + value + template.Substring(index + 1);
+            return template.Substring(0, placeholderIndex) + value + template.Substring(placeholderIndex + 1);
         }
 
-        return template.TrimEnd() + "\n" + value;
+        int colonIndex = template.LastIndexOf(':');
+        if (colonIndex >= 0)
+        {
+            string prefix = template.Substring(0, colonIndex + 1).TrimEnd();
+            string suffix = template.Substring(colonIndex + 1).TrimEnd();
+            if (string.IsNullOrEmpty(suffix))
+            {
+                return prefix + " " + (value ?? string.Empty);
+            }
+        }
+
+        return template.TrimEnd() + " " + (value ?? string.Empty);
     }
 
     private static GameObject FindChildPanel(Transform parent, string childName)
@@ -495,6 +516,31 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         }
 
         return component;
+    }
+
+    private static T FindFirstChildComponent<T>(GameObject parent, params string[] childNames) where T : Component
+    {
+        foreach (string childName in childNames)
+        {
+            Transform child = parent.transform.Find(childName);
+            if (child == null)
+            {
+                continue;
+            }
+
+            T component = child.GetComponent<T>();
+            if (component == null)
+            {
+                component = child.GetComponentInChildren<T>(true);
+            }
+
+            if (component != null)
+            {
+                return component;
+            }
+        }
+
+        throw new InvalidOperationException($"Could not find any of '{string.Join("', '", childNames)}' under '{parent.name}'.");
     }
 
     private void AddStepViewListeners(StepView view)
@@ -908,32 +954,6 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             : view.FullKeyStreamPrefix + " " + streamValues;
     }
 
-    private string FormatStreamKeyBytes(int highlightedByteIndex, string separator)
-    {
-        StringBuilder output = new StringBuilder();
-        for (int i = 0; i < streamKey.Length; i++)
-        {
-            if (i > 0)
-            {
-                output.Append(separator);
-            }
-
-            string value = streamKey[i].ToString("X2");
-            if (i == highlightedByteIndex)
-            {
-                output.Append("<color=#F39C12><b>");
-                output.Append(value);
-                output.Append("</b></color>");
-            }
-            else
-            {
-                output.Append(value);
-            }
-        }
-
-        return output.ToString();
-    }
-
     private void UpdateResultMessage(StepView view)
     {
         if (processedByteCount == 0)
@@ -1089,12 +1109,6 @@ public class SymmetricEncryptionDemo : MonoBehaviour
     private string RenderCiphertextHex(int highlightedByteIndex)
     {
         StringBuilder output = new StringBuilder();
-        if (!isBlockMode && streamKey != null)
-        {
-            output.Append(FormatStreamKeyBytes(highlightedByteIndex, "   "));
-            output.Append("\n\n");
-        }
-
         for (int i = 0; i < ciphertextBytes.Length; i++)
         {
             if (i > 0)
@@ -1119,6 +1133,11 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         if (!string.IsNullOrEmpty(template) && template.Contains("—"))
         {
             return FillTemplate(template, output.ToString());
+        }
+
+        if (!string.IsNullOrEmpty(template))
+        {
+            return template.TrimEnd() + " " + output.ToString();
         }
 
         return output.ToString();
@@ -1167,5 +1186,31 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         {
             random.GetBytes(bytes);
         }
+    }
+
+    private string FormatStreamKeyBytes(int highlightedByteIndex, string separator)
+    {
+        StringBuilder output = new StringBuilder();
+        for (int i = 0; i < streamKey.Length; i++)
+        {
+            if (i > 0)
+            {
+                output.Append(separator);
+            }
+
+            string value = streamKey[i].ToString("X2");
+            if (i == highlightedByteIndex)
+            {
+                output.Append("<color=#F39C12><b>");
+                output.Append(value);
+                output.Append("</b></color>");
+            }
+            else
+            {
+                output.Append(value);
+            }
+        }
+
+        return output.ToString();
     }
 }
