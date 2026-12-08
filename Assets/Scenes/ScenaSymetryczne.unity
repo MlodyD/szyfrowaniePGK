@@ -20872,6 +20872,7 @@ MonoBehaviour:
   messageInput: {fileID: 1239717730}
   binaryDisplay: {fileID: 2300000002}
   encryptButton: {fileID: 2600000012}
+  backToMenuButton: {fileID: 825836260}
   convertToBytesButton: {fileID: 2042547621}
   step1NextButton: {fileID: 822059878}
   generateKeyButton: {fileID: 1608432410}

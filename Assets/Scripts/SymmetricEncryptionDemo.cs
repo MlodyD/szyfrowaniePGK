@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class SymmetricEncryptionDemo : MonoBehaviour
@@ -17,6 +18,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
     [SerializeField] private TMP_InputField messageInput;
     [SerializeField] private MessageBinaryDisplay binaryDisplay;
     [SerializeField] private Button encryptButton;
+    [SerializeField] private Button backToMenuButton;
     [SerializeField] private Button convertToBytesButton;
     [SerializeField] private Button step1NextButton;
     [SerializeField] private Button generateKeyButton;
@@ -148,6 +150,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         }
 
         encryptButton.onClick.AddListener(BeginDemo);
+        backToMenuButton.onClick.AddListener(ReturnToMenu);
         AddModeListeners();
         messageInput.onValueChanged.AddListener(OnMessageChanged);
 
@@ -201,6 +204,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
     private void OnDestroy()
     {
         if (encryptButton != null) encryptButton.onClick.RemoveListener(BeginDemo);
+        if (backToMenuButton != null) backToMenuButton.onClick.RemoveListener(ReturnToMenu);
         RemoveModeListeners();
         if (messageInput != null) messageInput.onValueChanged.RemoveListener(OnMessageChanged);
 
@@ -300,6 +304,7 @@ public class SymmetricEncryptionDemo : MonoBehaviour
         RequireReference(messageInput, nameof(messageInput), missing);
         RequireReference(binaryDisplay, nameof(binaryDisplay), missing);
         RequireReference(encryptButton, nameof(encryptButton), missing);
+        RequireReference(backToMenuButton, nameof(backToMenuButton), missing);
         RequireReference(convertToBytesButton, nameof(convertToBytesButton), missing);
         RequireReference(step1NextButton, nameof(step1NextButton), missing);
         RequireReference(generateKeyButton, nameof(generateKeyButton), missing);
@@ -652,6 +657,17 @@ public class SymmetricEncryptionDemo : MonoBehaviour
             ResetWorkflow();
         }
 
+    }
+
+    private static void ReturnToMenu()
+    {
+        if (!Application.CanStreamedLevelBeLoaded(MenuSceneName))
+        {
+            Debug.LogError($"Scene '{MenuSceneName}' is not included in the build settings.");
+            return;
+        }
+
+        SceneManager.LoadScene(MenuSceneName);
     }
 
     private void BeginDemo()
