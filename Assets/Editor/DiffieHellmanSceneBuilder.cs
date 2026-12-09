@@ -10,50 +10,49 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Bakes the complete Diffie-Hellman UI (static Polish copy included) into ScenaDiffieHellman.
-/// Runtime script only fills Dynamic* labels with values.
-/// Does NOT touch ScenaWyboruAlgorytmu: there is no dedicated Diffie-Hellman button there,
-/// and ButtonAsymetryczne is left exactly as it is.
+/// Creates the scene-authored Diffie-Hellman walkthrough. Runtime code only navigates and fills results.
 /// </summary>
 public static class DiffieHellmanSceneBuilder
 {
     private const string ScenePath = "Assets/Scenes/ScenaDiffieHellman.unity";
+    private const int StepCount = 7;
 
     private static readonly Color BackgroundColor = new Color(0.07f, 0.12f, 0.15f, 1f);
     private static readonly Color PanelColor = new Color(0.12f, 0.20f, 0.23f, 1f);
+    private static readonly Color DetailColor = new Color(0.15f, 0.25f, 0.28f, 1f);
     private static readonly Color ButtonColor = new Color(0.10196079f, 0.29803923f, 0.34901962f, 1f);
     private static readonly Color HighlightColor = new Color(0.91372555f, 0.7725491f, 0.63529414f, 1f);
     private static readonly Color TextColor = Color.white;
     private static readonly Color MutedTextColor = new Color(0.82f, 0.87f, 0.87f, 1f);
-    private static readonly Color ValueColor = new Color(0.384f, 0.839f, 0.784f, 1f);
-    private static readonly Color SecretColor = new Color(1f, 0.820f, 0.400f, 1f);
-    private static readonly Color SuccessColor = new Color(0.35f, 0.65f, 0.40f, 1f);
-    private static readonly Color ErrorColor = new Color(0.957f, 0.561f, 0.427f, 1f);
 
-    private sealed class UiRefs
+    private const string Public = "#8AB4F8";
+    private const string Private = "#F48FB1";
+    private const string Derived = "#62D6C8";
+    private const string Secret = "#98E6A5";
+    private const string NoteColor = "#C4D0D2";
+
+    private sealed class UiReferences
     {
-        public GameObject[] Steps = new GameObject[6];
-        public Button Begin, ApplyParams, Step1Next, GenerateAlice, Step2Next, GenerateBob, Step3Next,
-            Exchange, Step4Next, ComputeShared, Restart, BackToMenu;
-        public TMP_InputField PrimeInput, GeneratorInput, AliceInput, BobInput;
-        public TMP_Text ParamsOutput, AlicePublicOutput, BobPublicOutput, ChannelParamsOutput,
-            ChannelAliceToBobOutput, ChannelBobToAliceOutput, SharedAliceOutput, SharedBobOutput, SharedResultOutput;
-        public TMP_Text ParamsError, AliceError, BobError, ChannelError, SharedError;
+        public GameObject Intro;
+        public GameObject VariablesPanel;
+        public GameObject[] Steps = new GameObject[StepCount];
+        public Button Begin;
+        public Button Previous;
+        public Button Next;
+        public Button BackToMenu;
+        public TMP_Text NextLabel;
+        public TMP_Text[] VariableValues = new TMP_Text[8];
+        public TMP_Text AlicePublicResult;
+        public TMP_Text BobPublicResult;
+        public TMP_Text AliceSharedResult;
+        public TMP_Text BobSharedResult;
+        public TMP_Text FinalResult;
     }
 
-    [MenuItem("Tools/PGK/Build Diffie-Hellman Scene")]
+    [MenuItem("Tools/PGK/Build Diffie-Hellman Scene %#k")]
     public static void Build()
     {
-        EnsureSceneWithUi();
-        AddSceneToBuildSettings();
-        AssetDatabase.SaveAssets();
-        Debug.Log("Scena Diffie-Hellman gotowa (teksty w scenie): " + ScenePath);
-    }
-
-    private static void EnsureSceneWithUi()
-    {
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-
         Camera camera = Object.FindObjectOfType<Camera>();
         if (camera != null)
         {
@@ -71,297 +70,279 @@ public static class DiffieHellmanSceneBuilder
         GameObject canvasObject = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         Canvas canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1
-            | AdditionalCanvasShaderChannels.Normal
-            | AdditionalCanvasShaderChannels.Tangent;
-
         CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(800f, 600f);
         scaler.matchWidthOrHeight = 0.5f;
 
         DiffieHellmanDemo demo = canvasObject.AddComponent<DiffieHellmanDemo>();
-        BuildUi(canvasObject.transform, demo);
-
+        BuildInterface(canvasObject.transform, demo);
+        AddSceneToBuildSettings();
         Directory.CreateDirectory(Path.GetDirectoryName(ScenePath) ?? "Assets/Scenes");
         EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.SaveAssets();
+        Debug.Log("Scena Diffie-Hellman gotowa: " + ScenePath);
     }
 
-    private static void BuildUi(Transform canvas, DiffieHellmanDemo demo)
+    private static void BuildInterface(Transform canvas, DiffieHellmanDemo demo)
     {
-        UiRefs r = new UiRefs();
         RectTransform root = CreatePanel(canvas, "DiffieHellmanDemo", Vector2.zero, Vector2.one, BackgroundColor);
-
         CreateLabel(root, "Title", "Protokół Diffiego–Hellmana", 30f, TextColor, TextAlignmentOptions.Left,
             new Vector2(0.05f, 0.90f), new Vector2(0.72f, 0.99f));
-        r.BackToMenu = CreateButton(root, "BackToMenu", "Powrót do menu", 15f, HighlightColor,
+        Button backToMenu = CreateButton(root, "BackToMenu", "Powrót do menu", 15f, HighlightColor,
             new Vector2(0.77f, 0.91f), new Vector2(0.96f, 0.98f));
 
-        RectTransform panel = CreatePanel(root, "DemonstrationPanel", new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.88f), PanelColor);
-
-        BuildStep0(panel, r);
-        BuildStep1(panel, r);
-        BuildStep2(panel, r);
-        BuildStep3(panel, r);
-        BuildStep4(panel, r);
-        BuildStep5(panel, r);
-
-        Assign(demo, r);
-
-        for (int i = 0; i < r.Steps.Length; i++)
+        RectTransform content = CreatePanel(root, "DemonstrationPanel", new Vector2(0.04f, 0.04f),
+            new Vector2(0.96f, 0.88f), PanelColor);
+        UiReferences refs = new UiReferences();
+        refs.Intro = CreateIntro(content, out refs.Begin);
+        refs.VariablesPanel = CreateVariablesPanel(content, refs);
+        for (int i = 0; i < StepCount; i++)
         {
-            r.Steps[i].SetActive(i == 0);
-        }
-    }
-
-    // ---------- Steps ----------
-
-    private static void BuildStep0(Transform parent, UiRefs r)
-    {
-        RectTransform view = CreatePanel(parent, "Krok0", Vector2.zero, Vector2.one, Color.clear);
-        r.Steps[0] = view.gameObject;
-
-        CreateLabel(view, "StepTitle", "Wspólny sekret bez przesyłania klucza", 24f, TextColor, TextAlignmentOptions.Center,
-            new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.96f));
-        CreateLabel(view, "Opis",
-            "Demonstracja uzgadniania wspólnego sekretu przez publiczny kanał.\n\n"
-            + "Publiczne: p, g, A, B\n"
-            + "Prywatne: a (Alice), b (Bob)\n"
-            + "Wspólny sekret: K = B^a mod p = A^b mod p\n\n"
-            + "DH nie szyfruje wiadomości — ustala klucz do szyfrowania symetrycznego.",
-            16f, MutedTextColor, TextAlignmentOptions.Center, new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.82f));
-        r.Begin = CreateButton(view, "ButtonBegin", "Rozpocznij", 18f, ButtonColor,
-            new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.20f));
-    }
-
-    private static void BuildStep1(Transform parent, UiRefs r)
-    {
-        RectTransform view = CreateStepShell(parent, "Krok1", "Krok 1 / 5", "Parametry publiczne",
-            "Wybierz liczbę pierwszą p oraz generator g. W demonstracji domyślnie p = 23, g = 5.");
-        r.Steps[1] = view.gameObject;
-
-        CreateLabel(view, "LabelP", "p =", 18f, TextColor, TextAlignmentOptions.Right,
-            new Vector2(0.10f, 0.54f), new Vector2(0.26f, 0.64f));
-        r.PrimeInput = CreateInput(view, "InputP", new Vector2(0.27f, 0.54f), new Vector2(0.42f, 0.64f), "np. 23", "23");
-        CreateLabel(view, "LabelG", "g =", 18f, TextColor, TextAlignmentOptions.Right,
-            new Vector2(0.50f, 0.54f), new Vector2(0.66f, 0.64f));
-        r.GeneratorInput = CreateInput(view, "InputG", new Vector2(0.67f, 0.54f), new Vector2(0.82f, 0.64f), "np. 5", "5");
-
-        CreateLabel(view, "LabelParams", "Parametry publiczne (widoczne dla wszystkich):", 14f, MutedTextColor,
-            TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.45f), new Vector2(0.92f, 0.53f));
-        r.ParamsOutput = CreateLabel(view, "DynamicParams", "—", 16f, ValueColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.30f), new Vector2(0.45f, 0.45f));
-        CreateLabel(view, "StaticNote", "Alice i Bob będą liczyć potęgi modulo p.", 14f, MutedTextColor,
-            TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.21f), new Vector2(0.92f, 0.30f));
-        r.ParamsError = CreateError(view, "ErrorParams", new Vector2(0.08f, 0.14f), new Vector2(0.92f, 0.21f));
-
-        r.ApplyParams = CreateButton(view, "ButtonApplyParams", "Zatwierdź p i g", 17f, ButtonColor,
-            new Vector2(0.08f, 0.03f), new Vector2(0.40f, 0.13f));
-        r.Step1Next = CreateButton(view, "ButtonNext", "Dalej → Alice", 17f, ButtonColor,
-            new Vector2(0.60f, 0.03f), new Vector2(0.92f, 0.13f));
-    }
-
-    private static void BuildStep2(Transform parent, UiRefs r)
-    {
-        RectTransform view = CreateStepShell(parent, "Krok2", "Krok 2 / 5", "Alice",
-            "Wpisz sekret a (2…p−2) albo zostaw puste pole, aby wylosować. Alice liczy A = g^a mod p.");
-        r.Steps[2] = view.gameObject;
-
-        CreateLabel(view, "LabelA", "a =", 18f, TextColor, TextAlignmentOptions.Right,
-            new Vector2(0.22f, 0.54f), new Vector2(0.36f, 0.64f));
-        r.AliceInput = CreateInput(view, "InputA", new Vector2(0.37f, 0.54f), new Vector2(0.55f, 0.64f), "np. 6", string.Empty);
-
-        CreateLabel(view, "LabelAlicePublic", "Sekret a pozostaje prywatny; publiczne jest tylko A:", 14f, MutedTextColor,
-            TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.44f), new Vector2(0.92f, 0.52f));
-        r.AlicePublicOutput = CreateLabel(view, "DynamicAlicePublic", "—", 16f, SecretColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.44f));
-        CreateLabel(view, "StaticNote", "Alice wyśle A do Boba.", 14f, MutedTextColor,
-            TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.21f), new Vector2(0.92f, 0.30f));
-        r.AliceError = CreateError(view, "ErrorAlice", new Vector2(0.08f, 0.14f), new Vector2(0.92f, 0.21f));
-
-        r.GenerateAlice = CreateButton(view, "ButtonGenerateAlice", "Oblicz A", 17f, ButtonColor,
-            new Vector2(0.08f, 0.03f), new Vector2(0.40f, 0.13f));
-        r.Step2Next = CreateButton(view, "ButtonNext", "Dalej → Bob", 17f, ButtonColor,
-            new Vector2(0.60f, 0.03f), new Vector2(0.92f, 0.13f));
-    }
-
-    private static void BuildStep3(Transform parent, UiRefs r)
-    {
-        RectTransform view = CreateStepShell(parent, "Krok3", "Krok 3 / 5", "Bob",
-            "Wpisz sekret b (2…p−2) albo zostaw puste pole, aby wylosować. Bob liczy B = g^b mod p.");
-        r.Steps[3] = view.gameObject;
-
-        CreateLabel(view, "LabelB", "b =", 18f, TextColor, TextAlignmentOptions.Right,
-            new Vector2(0.22f, 0.54f), new Vector2(0.36f, 0.64f));
-        r.BobInput = CreateInput(view, "InputB", new Vector2(0.37f, 0.54f), new Vector2(0.55f, 0.64f), "np. 15", string.Empty);
-
-        CreateLabel(view, "LabelBobPublic", "Sekret b pozostaje prywatny; publiczne jest tylko B:", 14f, MutedTextColor,
-            TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.44f), new Vector2(0.92f, 0.52f));
-        r.BobPublicOutput = CreateLabel(view, "DynamicBobPublic", "—", 16f, SecretColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.44f));
-        CreateLabel(view, "StaticNote", "Bob wyśle B do Alice.", 14f, MutedTextColor,
-            TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.21f), new Vector2(0.92f, 0.30f));
-        r.BobError = CreateError(view, "ErrorBob", new Vector2(0.08f, 0.14f), new Vector2(0.92f, 0.21f));
-
-        r.GenerateBob = CreateButton(view, "ButtonGenerateBob", "Oblicz B", 17f, ButtonColor,
-            new Vector2(0.08f, 0.03f), new Vector2(0.40f, 0.13f));
-        r.Step3Next = CreateButton(view, "ButtonNext", "Dalej → wymiana", 17f, ButtonColor,
-            new Vector2(0.60f, 0.03f), new Vector2(0.92f, 0.13f));
-    }
-
-    private static void BuildStep4(Transform parent, UiRefs r)
-    {
-        RectTransform view = CreateStepShell(parent, "Krok4", "Krok 4 / 5", "Wymiana przez kanał publiczny",
-            "Alice i Bob przesyłają sobie wyłącznie A oraz B. Podsłuchujący widzi p, g, A i B — ale nie a ani b.");
-        r.Steps[4] = view.gameObject;
-
-        CreateLabel(view, "LabelChannel", "Kanał publiczny (widoczne dla wszystkich):", 14f, MutedTextColor,
-            TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.56f), new Vector2(0.92f, 0.64f));
-        r.ChannelParamsOutput = CreateLabel(view, "DynamicChannelParams", "—", 16f, ValueColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.47f), new Vector2(0.92f, 0.56f));
-        CreateLabel(view, "LabelAliceToBob", "Alice → Bob:", 15f, MutedTextColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.38f), new Vector2(0.35f, 0.47f));
-        r.ChannelAliceToBobOutput = CreateLabel(view, "DynamicAliceToBob", "—", 16f, ValueColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.35f, 0.38f), new Vector2(0.92f, 0.47f));
-        CreateLabel(view, "LabelBobToAlice", "Bob → Alice:", 15f, MutedTextColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.29f), new Vector2(0.35f, 0.38f));
-        r.ChannelBobToAliceOutput = CreateLabel(view, "DynamicBobToAlice", "—", 16f, ValueColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.35f, 0.29f), new Vector2(0.92f, 0.38f));
-        CreateLabel(view, "StaticNote", "a i b pozostają tajne.", 14f, MutedTextColor,
-            TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.21f), new Vector2(0.92f, 0.29f));
-        r.ChannelError = CreateError(view, "ErrorChannel", new Vector2(0.08f, 0.14f), new Vector2(0.92f, 0.21f));
-
-        r.Exchange = CreateButton(view, "ButtonExchange", "Wykonaj wymianę", 17f, ButtonColor,
-            new Vector2(0.08f, 0.03f), new Vector2(0.40f, 0.13f));
-        r.Step4Next = CreateButton(view, "ButtonNext", "Dalej → sekret", 17f, ButtonColor,
-            new Vector2(0.60f, 0.03f), new Vector2(0.92f, 0.13f));
-    }
-
-    private static void BuildStep5(Transform parent, UiRefs r)
-    {
-        RectTransform view = CreateStepShell(parent, "Krok5", "Krok 5 / 5", "Wspólny sekret",
-            "Każda strona używa swojego sekretu i cudzej wartości publicznej. Jeśli protokół działa, wyniki będą identyczne.");
-        r.Steps[5] = view.gameObject;
-
-        CreateLabel(view, "LabelAliceShared", "Alice: K = B^a mod p", 15f, MutedTextColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.55f), new Vector2(0.42f, 0.64f));
-        r.SharedAliceOutput = CreateLabel(view, "DynamicAliceShared", "—", 16f, ValueColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.42f, 0.55f), new Vector2(0.92f, 0.64f));
-        CreateLabel(view, "LabelBobShared", "Bob: K = A^b mod p", 15f, MutedTextColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.45f), new Vector2(0.42f, 0.54f));
-        r.SharedBobOutput = CreateLabel(view, "DynamicBobShared", "—", 16f, ValueColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.42f, 0.45f), new Vector2(0.92f, 0.54f));
-        CreateLabel(view, "LabelSharedResult", "Wspólny sekret:", 17f, TextColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.08f, 0.35f), new Vector2(0.42f, 0.44f));
-        r.SharedResultOutput = CreateLabel(view, "DynamicSharedResult", "—", 18f, SuccessColor, TextAlignmentOptions.TopLeft,
-            new Vector2(0.42f, 0.35f), new Vector2(0.92f, 0.44f));
-        CreateLabel(view, "StaticNote",
-            "Ten sekret może zasilić szyfrowanie symetryczne (np. XOR z poprzedniej sceny).\n"
-            + "Uwaga: małe p jest tylko dydaktyczne — w praktyce używa się dużo większych liczb lub ECDH.",
-            13f, MutedTextColor, TextAlignmentOptions.TopLeft, new Vector2(0.08f, 0.20f), new Vector2(0.92f, 0.34f));
-        r.SharedError = CreateError(view, "ErrorShared", new Vector2(0.08f, 0.14f), new Vector2(0.92f, 0.20f));
-
-        r.ComputeShared = CreateButton(view, "ButtonComputeShared", "Oblicz K", 17f, ButtonColor,
-            new Vector2(0.08f, 0.03f), new Vector2(0.40f, 0.13f));
-        r.Restart = CreateButton(view, "ButtonRestart", "Od początku", 17f, ButtonColor,
-            new Vector2(0.60f, 0.03f), new Vector2(0.92f, 0.13f));
-    }
-
-    private static RectTransform CreateStepShell(Transform parent, string name, string counter, string title, string description)
-    {
-        RectTransform view = CreatePanel(parent, name, Vector2.zero, Vector2.one, Color.clear);
-        CreateLabel(view, "StepCounter", counter, 17f, HighlightColor, TextAlignmentOptions.Left,
-            new Vector2(0.07f, 0.90f), new Vector2(0.35f, 0.98f));
-        CreateLabel(view, "StepTitle", title, 22f, TextColor, TextAlignmentOptions.Center,
-            new Vector2(0.10f, 0.80f), new Vector2(0.90f, 0.91f));
-        CreateLabel(view, "Opis", description, 15f, MutedTextColor, TextAlignmentOptions.Center,
-            new Vector2(0.08f, 0.66f), new Vector2(0.92f, 0.80f));
-        return view;
-    }
-
-    private static TMP_Text CreateError(Transform parent, string name, Vector2 min, Vector2 max)
-    {
-        TMP_Text label = CreateLabel(parent, name, string.Empty, 14f, ErrorColor, TextAlignmentOptions.TopLeft, min, max);
-        label.gameObject.SetActive(false);
-        return label;
-    }
-
-    // ---------- Wiring ----------
-
-    private static void Assign(DiffieHellmanDemo demo, UiRefs r)
-    {
-        SerializedObject so = new SerializedObject(demo);
-        Set(so, "step0Panel", r.Steps[0]);
-        Set(so, "step1Panel", r.Steps[1]);
-        Set(so, "step2Panel", r.Steps[2]);
-        Set(so, "step3Panel", r.Steps[3]);
-        Set(so, "step4Panel", r.Steps[4]);
-        Set(so, "step5Panel", r.Steps[5]);
-
-        Set(so, "beginButton", r.Begin);
-        Set(so, "applyParamsButton", r.ApplyParams);
-        Set(so, "step1NextButton", r.Step1Next);
-        Set(so, "generateAliceButton", r.GenerateAlice);
-        Set(so, "step2NextButton", r.Step2Next);
-        Set(so, "generateBobButton", r.GenerateBob);
-        Set(so, "step3NextButton", r.Step3Next);
-        Set(so, "exchangeButton", r.Exchange);
-        Set(so, "step4NextButton", r.Step4Next);
-        Set(so, "computeSharedButton", r.ComputeShared);
-        Set(so, "restartButton", r.Restart);
-        Set(so, "backToMenuButton", r.BackToMenu);
-
-        Set(so, "primeInput", r.PrimeInput);
-        Set(so, "generatorInput", r.GeneratorInput);
-        Set(so, "alicePrivateInput", r.AliceInput);
-        Set(so, "bobPrivateInput", r.BobInput);
-
-        Set(so, "paramsOutput", r.ParamsOutput);
-        Set(so, "alicePublicOutput", r.AlicePublicOutput);
-        Set(so, "bobPublicOutput", r.BobPublicOutput);
-        Set(so, "channelParamsOutput", r.ChannelParamsOutput);
-        Set(so, "channelAliceToBobOutput", r.ChannelAliceToBobOutput);
-        Set(so, "channelBobToAliceOutput", r.ChannelBobToAliceOutput);
-        Set(so, "sharedAliceOutput", r.SharedAliceOutput);
-        Set(so, "sharedBobOutput", r.SharedBobOutput);
-        Set(so, "sharedResultOutput", r.SharedResultOutput);
-
-        Set(so, "paramsError", r.ParamsError);
-        Set(so, "aliceError", r.AliceError);
-        Set(so, "bobError", r.BobError);
-        Set(so, "channelError", r.ChannelError);
-        Set(so, "sharedError", r.SharedError);
-        so.ApplyModifiedPropertiesWithoutUndo();
-    }
-
-    private static void Set(SerializedObject so, string field, Object value)
-    {
-        SerializedProperty property = so.FindProperty(field);
-        if (property == null)
-        {
-            throw new System.InvalidOperationException($"DiffieHellmanDemo has no serialized field '{field}'.");
+            refs.Steps[i] = CreateStep(content, i, refs);
         }
 
-        property.objectReferenceValue = value;
+        refs.Previous = CreateButton(content, "PreviousStep", "Poprzedni krok", 17f, ButtonColor,
+            new Vector2(0.08f, 0.06f), new Vector2(0.34f, 0.16f));
+        refs.Next = CreateButton(content, "NextStep", "Następny krok", 17f, ButtonColor,
+            new Vector2(0.66f, 0.06f), new Vector2(0.92f, 0.16f));
+        refs.BackToMenu = backToMenu;
+        refs.NextLabel = FindLabel(refs.Next.transform, "Label");
+
+        SerializedObject serializedDemo = new SerializedObject(demo);
+        Set(serializedDemo, "introPanel", refs.Intro);
+        Set(serializedDemo, "variablesPanel", refs.VariablesPanel);
+        SerializedProperty steps = serializedDemo.FindProperty("stepPanels");
+        steps.arraySize = StepCount;
+        for (int i = 0; i < StepCount; i++)
+        {
+            steps.GetArrayElementAtIndex(i).objectReferenceValue = refs.Steps[i];
+        }
+
+        Set(serializedDemo, "beginButton", refs.Begin);
+        Set(serializedDemo, "previousButton", refs.Previous);
+        Set(serializedDemo, "nextButton", refs.Next);
+        Set(serializedDemo, "backToMenuButton", refs.BackToMenu);
+        Set(serializedDemo, "nextButtonLabel", refs.NextLabel);
+        Set(serializedDemo, "valueP", refs.VariableValues[0]);
+        Set(serializedDemo, "valueG", refs.VariableValues[1]);
+        Set(serializedDemo, "valueA", refs.VariableValues[2]);
+        Set(serializedDemo, "valueB", refs.VariableValues[3]);
+        Set(serializedDemo, "valueAlicePublic", refs.VariableValues[4]);
+        Set(serializedDemo, "valueBobPublic", refs.VariableValues[5]);
+        Set(serializedDemo, "valueAliceSecret", refs.VariableValues[6]);
+        Set(serializedDemo, "valueBobSecret", refs.VariableValues[7]);
+        Set(serializedDemo, "alicePublicResult", refs.AlicePublicResult);
+        Set(serializedDemo, "bobPublicResult", refs.BobPublicResult);
+        Set(serializedDemo, "aliceSharedResult", refs.AliceSharedResult);
+        Set(serializedDemo, "bobSharedResult", refs.BobSharedResult);
+        Set(serializedDemo, "finalResult", refs.FinalResult);
+        serializedDemo.ApplyModifiedPropertiesWithoutUndo();
+
+        refs.Intro.SetActive(true);
+        refs.VariablesPanel.SetActive(false);
+        for (int i = 0; i < StepCount; i++)
+        {
+            refs.Steps[i].SetActive(false);
+        }
+
+        refs.Previous.gameObject.SetActive(false);
+        refs.Next.gameObject.SetActive(false);
+    }
+
+    private static GameObject CreateIntro(Transform parent, out Button beginButton)
+    {
+        RectTransform view = CreatePanel(parent, "Intro", Vector2.zero, Vector2.one, Color.clear);
+        CreateLabel(view, "IntroTitle", "Jak uzgodnić wspólny sekret?", 25f, TextColor, TextAlignmentOptions.Center,
+            new Vector2(0.08f, 0.77f), new Vector2(0.92f, 0.94f));
+        CreateLabel(view, "IntroDescription",
+            "Alice i Bob chcą otrzymać ten sam sekret, ale nie wysyłać go przez sieć.\n"
+            + "Przejdź przez kolejne kroki i zobacz, jakie liczby są publiczne, a jakie zostają prywatne.\n\n"
+            + $"Przykład używa małych liczb: {V("p", Public)} = {V("23", Public)}, "
+            + $"{V("g", Public)} = {V("5", Public)}, "
+            + $"{V("a", Private)} = {V("6", Private)}, "
+            + $"{V("b", Private)} = {V("15", Private)}.\n"
+            + "To przykład edukacyjny, nie prawdziwie bezpieczne ustawienia.",
+            16f, MutedTextColor, TextAlignmentOptions.Center, new Vector2(0.08f, 0.36f), new Vector2(0.92f, 0.75f),
+            autoSize: true);
+        beginButton = CreateButton(view, "Begin", "Rozpocznij krok po kroku", 18f, ButtonColor,
+            new Vector2(0.28f, 0.12f), new Vector2(0.72f, 0.25f));
+        return view.gameObject;
+    }
+
+    private static GameObject CreateVariablesPanel(Transform parent, UiReferences refs)
+    {
+        RectTransform panel = CreatePanel(parent, "VariablesPanel", new Vector2(0.055f, 0.20f),
+            new Vector2(0.365f, 0.62f), DetailColor);
+        CreateLabel(panel, "Heading", "LICZBY W PROTOKOLE", 13f, HighlightColor, TextAlignmentOptions.Left,
+            new Vector2(0.04f, 0.87f), new Vector2(0.96f, 0.98f));
+
+        string[] names = { "p", "g", "a", "b", "A", "B", "K Alice", "K Bob" };
+        string[] colors = { Public, Public, Private, Private, Derived, Derived, Secret, Secret };
+        for (int i = 0; i < names.Length; i++)
+        {
+            float top = 0.84f - i * 0.09f;
+            CreateLabel(panel, "VariableName" + i, V(names[i], colors[i]), 13f, TextColor,
+                TextAlignmentOptions.Left, new Vector2(0.05f, top - 0.075f), new Vector2(0.43f, top));
+            refs.VariableValues[i] = CreateLabel(panel, "VariableValue" + i, "—", 13f, TextColor,
+                TextAlignmentOptions.Left, new Vector2(0.43f, top - 0.075f), new Vector2(0.95f, top));
+        }
+
+        CreateLabel(panel, "PrivacyNote",
+            "a i b pokazujemy tylko\nna potrzeby tej lekcji.",
+            11f, MutedTextColor, TextAlignmentOptions.Left,
+            new Vector2(0.05f, 0.025f), new Vector2(0.95f, 0.12f));
+        return panel.gameObject;
+    }
+
+private static GameObject CreateStep(Transform parent, int index, UiReferences refs)
+{
+    RectTransform panel = CreatePanel(parent, "Step" + (index + 1), Vector2.zero, Vector2.one, Color.clear);
+    CreateLabel(panel, "StepCounter", $"Diffie–Hellman · Krok {index + 1} / {StepCount}", 17f,
+        HighlightColor, TextAlignmentOptions.Left, new Vector2(0.07f, 0.87f), new Vector2(0.45f, 0.96f));
+    RectTransform details = CreatePanel(panel, "StepDetails", new Vector2(0.385f, 0.20f),
+        new Vector2(0.945f, 0.62f), DetailColor);
+
+    string title;
+    string description;
+    string body;
+    bool hasResult = false;
+    switch (index)
+    {
+        case 0:
+            title = "Jawne liczby na start";
+            description = "Alice i Bob umawiają się na dwie liczby. Każdy może je znać — nie trzeba ich ukrywać.";
+            body = $"{V("p", Public)} = {V("23", Public)} — liczba, przez którą dzielimy, żeby wyniki nie rosły w nieskończoność.\n\n"
+                + $"{V("g", Public)} = {V("5", Public)} — wspólna baza do obliczeń.\n\n"
+                + "Zapis „mod p” oznacza po prostu: weź resztę z dzielenia przez p.";
+            break;
+        case 1:
+            title = "Alice szykuje swoją liczbę";
+            description = $"Alice wymyśla tajne {V("a", Private)} i na jego podstawie wylicza jawne {V("A", Derived)}.";
+            body = $"Tajna liczba Alice: {V("a", Private)} = {V("6", Private)} (zostaje tylko u niej).\n\n"
+                + $"Wzór: {V("A", Derived)} = {V("g", Public)}<sup>{V("a", Private)}</sup> "
+                + $"mod {V("p", Public)}.\n"
+                + "To Alice wyśle Bobowi:";
+            hasResult = true;
+            refs.AlicePublicResult = CreateResult(details, "AlicePublicResult", new Vector2(0.04f, 0.05f),
+                new Vector2(0.96f, 0.27f));
+            break;
+        case 2:
+            title = "Bob szykuje swoją liczbę";
+            description = $"Bob robi dokładnie to samo — wybiera tajne {V("b", Private)} i wylicza jawne {V("B", Derived)}.";
+            body = $"Tajna liczba Boba: {V("b", Private)} = {V("15", Private)} (nikomu jej nie zdradza).\n\n"
+                + $"Wzór: {V("B", Derived)} = {V("g", Public)}<sup>{V("b", Private)}</sup> "
+                + $"mod {V("p", Public)}.\n"
+                + "To Bob wyśle Alice:";
+            hasResult = true;
+            refs.BobPublicResult = CreateResult(details, "BobPublicResult", new Vector2(0.04f, 0.05f),
+                new Vector2(0.96f, 0.27f));
+            break;
+        case 3:
+            title = "Jawna wymiana wyników";
+            description = "Alice i Bob wysyłają sobie A i B. Nawet jeśli ktoś to podsłucha, nic z tym nie zrobi.";
+            body = $"{V("Alice → Bob", Public)}: przesyła {V("A", Derived)}.\n\n"
+                + $"{V("Bob → Alice", Public)}: przesyła {V("B", Derived)}.\n\n"
+                + $"Podsłuchujący widzi {V("p", Public)}, {V("g", Public)}, "
+                + $"{V("A", Derived)} i {V("B", Derived)}, ale tajne "
+                + $"{V("a", Private)} oraz {V("b", Private)} nigdy nie opuszczają ich urządzeń.";
+            break;
+        case 4:
+            title = "Alice wylicza wspólny klucz";
+            description = $"Alice bierze {V("B", Derived)} od Boba i łączy je ze swoją tajną liczbą {V("a", Private)}.";
+            body = $"Wzór: {V("K Alice", Secret)} = {V("B", Derived)}"
+                + $"<sup>{V("a", Private)}</sup> mod {V("p", Public)}.\n"
+                + "Uzyskany klucz:";
+            hasResult = true;
+            refs.AliceSharedResult = CreateResult(details, "AliceSharedResult", new Vector2(0.04f, 0.05f),
+                new Vector2(0.96f, 0.27f));
+            break;
+        case 5:
+            title = "Bob wylicza wspólny klucz";
+            description = $"Bob robi to samo — łączy {V("A", Derived)} od Alice ze swoją tajną liczbą {V("b", Private)}.";
+            body = $"Wzór: {V("K Bob", Secret)} = {V("A", Derived)}"
+                + $"<sup>{V("b", Private)}</sup> mod {V("p", Public)}.\n"
+                + "Uzyskany klucz:";
+            hasResult = true;
+            refs.BobSharedResult = CreateResult(details, "BobSharedResult", new Vector2(0.04f, 0.05f),
+                new Vector2(0.96f, 0.27f));
+            break;
+        default:
+            title = "Gotowe — ten sam sekret!";
+            description = "Bez wysyłania hasła przez sieć oboje doszli do identycznej liczby.";
+            body = $"Alice policzyła ({V("g", Public)}<sup>{V("b", Private)}</sup>)"
+                + $"<sup>{V("a", Private)}</sup>, a Bob ({V("g", Public)}"
+                + $"<sup>{V("a", Private)}</sup>)<sup>{V("b", Private)}</sup>.\n"
+                + $"Matematycznie to dokładnie to samo co {V("g", Public)}<sup>{V("a", Private)}"
+                + $"{V("b", Private)}</sup> — kolejność potęgowania nie ma znaczenia.\n\n"
+                + "Ten klucz posłuży teraz do szyfrowania rozmowy (sam Diffie–Hellman tylko go uzgadnia).";
+            hasResult = true;
+            refs.FinalResult = CreateResult(details, "FinalResult", new Vector2(0.04f, 0.05f),
+                new Vector2(0.96f, 0.27f));
+            break;
+    }
+
+    CreateLabel(panel, "StepTitle", title, 23f, TextColor, TextAlignmentOptions.Center,
+        new Vector2(0.10f, 0.77f), new Vector2(0.90f, 0.89f), autoSize: true);
+    CreateLabel(panel, "Description", description, 15f, MutedTextColor, TextAlignmentOptions.Center,
+        new Vector2(0.06f, 0.63f), new Vector2(0.94f, 0.77f), autoSize: true);
+    CreateLabel(details, "StaticBody", body, 15f, TextColor, TextAlignmentOptions.TopLeft,
+        new Vector2(0.04f, hasResult ? 0.34f : 0.04f), new Vector2(0.96f, 0.96f), autoSize: true);
+    return panel.gameObject;
+}
+
+
+
+    private static TMP_Text CreateResult(Transform parent, string name, Vector2 min, Vector2 max)
+    {
+        return CreateLabel(parent, name, "—", 17f, TextColor, TextAlignmentOptions.Center, min, max, autoSize: true);
+    }
+
+    private static string V(string value, string color)
+    {
+        return $"<color={color}><b>{value}</b></color>";
     }
 
     private static void AddSceneToBuildSettings()
     {
-        if (string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(ScenePath)))
-        {
-            Debug.LogError("Nie udało się odczytać GUID sceny Diffie-Hellman.");
-            return;
-        }
-
+        string guid = AssetDatabase.AssetPathToGUID(ScenePath);
         List<EditorBuildSettingsScene> scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
         if (!scenes.Exists(scene => scene.path == ScenePath))
         {
             scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
         }
+
+        if (string.IsNullOrEmpty(guid))
+        {
+            Debug.LogWarning("Scena została zapisana, ale Unity nie zwróciło jej GUID.");
+        }
     }
 
-    // ---------- UI helpers ----------
+    private static void Set(SerializedObject serializedObject, string name, Object value)
+    {
+        SerializedProperty property = serializedObject.FindProperty(name);
+        if (property == null)
+        {
+            throw new System.InvalidOperationException($"DiffieHellmanDemo has no serialized field '{name}'.");
+        }
+
+        property.objectReferenceValue = value;
+    }
+
+    private static TMP_Text FindLabel(Transform parent, string name)
+    {
+        TMP_Text[] labels = parent.GetComponentsInChildren<TMP_Text>(true);
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (labels[i].name == name)
+            {
+                return labels[i];
+            }
+        }
+
+        throw new System.InvalidOperationException($"Could not find TextMeshPro label '{name}' under '{parent.name}'.");
+    }
 
     private static RectTransform CreatePanel(Transform parent, string name, Vector2 min, Vector2 max, Color color)
     {
@@ -379,7 +360,7 @@ public static class DiffieHellmanSceneBuilder
     }
 
     private static TMP_Text CreateLabel(Transform parent, string name, string text, float fontSize, Color color,
-        TextAlignmentOptions alignment, Vector2 min, Vector2 max)
+        TextAlignmentOptions alignment, Vector2 min, Vector2 max, bool autoSize = false)
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
         go.transform.SetParent(parent, false);
@@ -397,6 +378,13 @@ public static class DiffieHellmanSceneBuilder
         label.enableWordWrapping = true;
         label.richText = true;
         label.raycastTarget = false;
+        label.enableAutoSizing = autoSize;
+        if (autoSize)
+        {
+            label.fontSizeMin = 11f;
+            label.fontSizeMax = fontSize;
+        }
+
         if (TMP_Settings.defaultFontAsset != null)
         {
             label.font = TMP_Settings.defaultFontAsset;
@@ -415,65 +403,14 @@ public static class DiffieHellmanSceneBuilder
         rect.anchorMax = max;
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
-
         Image image = go.GetComponent<Image>();
         image.color = color;
         image.raycastTarget = true;
-
         Button button = go.GetComponent<Button>();
         button.targetGraphic = image;
         CreateLabel(go.transform, "Label", label, fontSize, TextColor, TextAlignmentOptions.Center,
             Vector2.zero, Vector2.one);
         return button;
-    }
-
-    private static TMP_InputField CreateInput(Transform parent, string name, Vector2 min, Vector2 max,
-        string placeholderText, string initialText)
-    {
-        GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(TMP_InputField));
-        go.transform.SetParent(parent, false);
-        RectTransform rect = go.GetComponent<RectTransform>();
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-
-        Image background = go.GetComponent<Image>();
-        background.color = Color.white;
-        background.raycastTarget = true;
-
-        GameObject textArea = new GameObject("Text Area", typeof(RectTransform), typeof(RectMask2D));
-        textArea.transform.SetParent(go.transform, false);
-        RectTransform textAreaRect = textArea.GetComponent<RectTransform>();
-        textAreaRect.anchorMin = Vector2.zero;
-        textAreaRect.anchorMax = Vector2.one;
-        textAreaRect.offsetMin = new Vector2(10f, 4f);
-        textAreaRect.offsetMax = new Vector2(-10f, -4f);
-
-        TextMeshProUGUI text = CreateLabel(textArea.transform, "Text", initialText, 18f, BackgroundColor,
-            TextAlignmentOptions.Left, Vector2.zero, Vector2.one).GetComponent<TextMeshProUGUI>();
-        text.enableWordWrapping = false;
-        text.raycastTarget = true;
-        text.rectTransform.offsetMin = Vector2.zero;
-        text.rectTransform.offsetMax = Vector2.zero;
-
-        TextMeshProUGUI placeholder = CreateLabel(textArea.transform, "Placeholder", placeholderText, 18f,
-            new Color(0.45f, 0.45f, 0.45f, 1f), TextAlignmentOptions.Left, Vector2.zero, Vector2.one)
-            .GetComponent<TextMeshProUGUI>();
-        placeholder.fontStyle = FontStyles.Italic;
-        placeholder.rectTransform.offsetMin = Vector2.zero;
-        placeholder.rectTransform.offsetMax = Vector2.zero;
-
-        TMP_InputField input = go.GetComponent<TMP_InputField>();
-        input.targetGraphic = background;
-        input.textViewport = textAreaRect;
-        input.textComponent = text;
-        input.placeholder = placeholder;
-        input.characterLimit = 9;
-        input.contentType = TMP_InputField.ContentType.IntegerNumber;
-        input.lineType = TMP_InputField.LineType.SingleLine;
-        input.text = initialText;
-        return input;
     }
 }
 #endif
